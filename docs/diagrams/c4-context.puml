@@ -1,0 +1,25 @@
+@startuml c4-context
+!include <C4/C4_Context>
+
+title rmu-api-users - System context
+
+Person(player, "Player or game master", "Uses the RMU Engine web application.")
+Person(admin, "Administrator", "Manages accounts and activation codes.")
+System(users, "rmu-api-users", "People of RMU Engine: profiles, friendships, messages and activation codes.")
+System_Ext(frontends, "RMU Engine frontends", "Shell and micro frontends.")
+System_Ext(rmu_apis, "rmu-api-core and rmu-api-strategic", "Realms and campaigns, shared between friends.")
+System_Ext(keycloak, "Keycloak", "Identity provider of the rmu realm.")
+System_Ext(kafka, "Kafka", "Event broker.")
+System_Ext(mongodb, "MongoDB", "Document database.")
+
+Rel(player, frontends, "Plays with")
+Rel(admin, frontends, "Administers with")
+Rel(frontends, users, "Read and change profiles, friendships, invites, messages and activation codes", "REST/HTTPS")
+Rel(rmu_apis, users, "Read friendships and profiles with their service account", "REST/HTTP")
+Rel(users, keycloak, "Reads the signing keys, gets its service token, changes groups and accounts", "HTTP")
+Rel(users, kafka, "Publishes user and friendship events", "Kafka")
+Rel(kafka, rmu_apis, "Delivers user and friendship events", "Kafka")
+Rel(users, mongodb, "Stores profiles, friendships, invites, messages and activation codes", "MongoDB wire protocol")
+
+SHOW_LEGEND()
+@enduml
