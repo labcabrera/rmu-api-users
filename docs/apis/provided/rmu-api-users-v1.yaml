@@ -1,0 +1,2138 @@
+openapi: 3.1.0
+paths:
+  /v1/stats:
+    get:
+      description: Returns how many users and activation codes there are, with the users created in each of the last twelve months. Only for administrators.
+      operationId: getStats
+      parameters: []
+      responses:
+        "200":
+          description: The counts of users and activation codes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsersApiStatsDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Not an administrator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Get the counts of the API
+      tags:
+        - Stats
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/users/me:
+    get:
+      description: Returns the profile of the caller. The first call creates it from the claims of the access token, and later calls update it when those claims change.
+      operationId: getCurrentUser
+      parameters: []
+      responses:
+        "200":
+          description: The profile of the caller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Get the profile of the caller
+      tags:
+        - Users
+      security:
+        - oauth2: []
+          access-token: []
+    patch:
+      description: Changes the display name, the settings or the image of the profile. At least one of them is needed. The Keycloak account is not changed.
+      operationId: updateCurrentUser
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCurrentUserDto"
+      responses:
+        "200":
+          description: The profile after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Profile not found (call GET /v1/users/me first)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "409":
+          description: Display name already in use, or stale version (version-conflict)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Update the profile of the caller
+      tags:
+        - Users
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/users:
+    get:
+      description: "Returns a page of the profiles that match the search, with their email addresses. `q` filters them: `name=re=ali` gives the display names that contain ali. Only for administrators."
+      operationId: listUsers
+      parameters:
+        - name: q
+          required: false
+          in: query
+          description: RSQL expression that filters the collection by the fields of its items
+          schema:
+            type: string
+        - name: page
+          required: false
+          in: query
+          description: Number of the page to return, from 0
+          schema:
+            minimum: 0
+            default: 0
+            type: number
+            examples:
+              - 0
+        - name: size
+          required: false
+          in: query
+          description: Items in a page
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 10
+            type: number
+            examples:
+              - 10
+      responses:
+        "200":
+          description: A page of user profiles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPageDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Caller is not in the rmu-admin group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: List users
+      tags:
+        - Users
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/users/{id}:
+    get:
+      description: Returns the profile of a user. Only for administrators, the service accounts of the other RMU APIs among them.
+      operationId: getUserById
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Identifier of the user, the subject of their access token
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The profile of the user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Caller is not in the rmu-admin group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Get a user
+      tags:
+        - Users
+      security:
+        - oauth2: []
+          access-token: []
+    patch:
+      description: Enables or disables the Keycloak account of a user and their profile. A disabled account cannot sign in. Only for administrators, who cannot disable their own account.
+      operationId: updateUser
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Identifier of the user, the subject of their access token
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserDto"
+      responses:
+        "200":
+          description: The profile after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Caller is not in the rmu-admin group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "409":
+          description: An administrator disabling their own account (self-disable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Enable or disable a user
+      tags:
+        - Users
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/users/{id}/groups:
+    put:
+      description: Makes the user a member of exactly the listed managed groups in Keycloak, and copies the result to the profile. Groups outside the managed list are left alone. Only for administrators, who cannot remove their own `rmu-admin` group.
+      operationId: updateUserGroups
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Identifier of the user, the subject of their access token
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserGroupsDto"
+      responses:
+        "200":
+          description: The profile with the groups of the user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Caller is not in the rmu-admin group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "409":
+          description: An administrator removing their own rmu-admin group (self-admin-removal)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Set the groups of a user
+      tags:
+        - Users
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/activation-codes:
+    post:
+      description: Creates one or several codes with random values, all for the same features, expiry date and note. Only for administrators.
+      operationId: createActivationCodes
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateActivationCodeDto"
+      responses:
+        "201":
+          description: The codes created
+          headers:
+            Location:
+              description: Address of what was created, as a reference relative to the address of the request
+              schema:
+                type: string
+                examples:
+                  - friendships/7f3c2a9e-5b1d-4c8a-9e2f-1a6b3d4c5e7f
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivationCodeDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Caller is not in the rmu-admin group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Create activation codes
+      tags:
+        - Activation codes
+      security:
+        - oauth2: []
+          access-token: []
+    get:
+      description: "Returns a page of the activation codes that match the search, whoever created them. `q` filters them: `activatedAt==null` gives the ones nobody has redeemed. Only for administrators."
+      operationId: listActivationCodes
+      parameters:
+        - name: q
+          required: false
+          in: query
+          description: RSQL expression that filters the collection by the fields of its items
+          schema:
+            type: string
+        - name: page
+          required: false
+          in: query
+          description: Number of the page to return, from 0
+          schema:
+            minimum: 0
+            default: 0
+            type: number
+            examples:
+              - 0
+        - name: size
+          required: false
+          in: query
+          description: Items in a page
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 10
+            type: number
+            examples:
+              - 10
+      responses:
+        "200":
+          description: A page of activation codes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivationCodePageDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Caller is not in the rmu-admin group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: List activation codes
+      tags:
+        - Activation codes
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/activation-codes/{id}:
+    get:
+      description: Returns one activation code, with who redeemed it and when. Only for administrators.
+      operationId: getActivationCode
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Identifier of the activation code
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The activation code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivationCodeDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Caller is not in the rmu-admin group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Activation code not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Get an activation code
+      tags:
+        - Activation codes
+      security:
+        - oauth2: []
+          access-token: []
+    patch:
+      description: Changes the value, the features, the expiry date, the note or the activation date of a code. Sending a null activation date makes a used code free again. Only for administrators.
+      operationId: updateActivationCode
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Identifier of the activation code
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateActivationCodeDto"
+      responses:
+        "200":
+          description: The activation code after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivationCodeDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Caller is not in the rmu-admin group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Activation code not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "409":
+          description: Stale version (version-conflict) or code already in use (duplicate-key)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Update an activation code
+      tags:
+        - Activation codes
+      security:
+        - oauth2: []
+          access-token: []
+    delete:
+      description: Deletes a code nobody has redeemed, which revokes it. A redeemed code stays as the record of who used it. Only for administrators.
+      operationId: deleteActivationCode
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Identifier of the activation code
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The activation code was deleted
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Caller is not in the rmu-admin group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Activation code not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "409":
+          description: The code was used (activation-code-used)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Delete an activation code
+      tags:
+        - Activation codes
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/activation-codes/check:
+    post:
+      description: "Tells whether a code can be redeemed, without redeeming it: it exists, nobody has used it and it has not expired. Any signed-in user may ask."
+      operationId: checkActivationCode
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivateActivationCodeDto"
+      responses:
+        "200":
+          description: The code, which can be redeemed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivationCodeDto"
+        "400":
+          description: Unknown or expired activation code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "409":
+          description: Activation code already used
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Check an activation code
+      tags:
+        - Activation codes
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/activation-codes/activate:
+    post:
+      description: "Redeems a code for the caller, once: the code records who used it and the caller joins the Keycloak groups of its features. The new groups reach the caller in their next access token. When Keycloak fails the code stays free and the answer is 502 or 504."
+      operationId: activateActivationCode
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivateActivationCodeDto"
+      responses:
+        "200":
+          description: The code, redeemed by the caller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivationCodeDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Activation code not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "409":
+          description: Activation code already used
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Redeem an activation code
+      tags:
+        - Activation codes
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/friendships:
+    post:
+      description: "Sends a request to the user with that exact display name, ignoring case. A request the addressee rejected before is opened again. A user sends at most twenty requests in twenty-four hours: beyond them the answer is 429 `friend-request-limit`."
+      operationId: createFriendshipRequest
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFriendshipRequestDto"
+      responses:
+        "201":
+          description: The friendship, pending the answer of the addressee
+          headers:
+            Location:
+              description: Address of what was created, as a reference relative to the address of the request
+              schema:
+                type: string
+                examples:
+                  - friendships/7f3c2a9e-5b1d-4c8a-9e2f-1a6b3d4c5e7f
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendshipDto"
+        "400":
+          description: Unknown addressee, or the caller itself
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Caller is not in the rmu-user or rmu-admin group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "409":
+          description: Friendship already pending, accepted or blocked (a rejected one is reopened)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Send a friendship request
+      tags:
+        - Friendships
+      security:
+        - oauth2: []
+          access-token: []
+    get:
+      description: "Returns a page of the friendships the caller takes part in, as requester or addressee, in any status. `q` filters them: `status==accepted` gives the friends."
+      operationId: listFriendships
+      parameters:
+        - name: q
+          required: false
+          in: query
+          description: RSQL expression that filters the collection by the fields of its items
+          schema:
+            type: string
+        - name: page
+          required: false
+          in: query
+          description: Number of the page to return, from 0
+          schema:
+            minimum: 0
+            default: 0
+            type: number
+            examples:
+              - 0
+        - name: size
+          required: false
+          in: query
+          description: Items in a page
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 10
+            type: number
+            examples:
+              - 10
+      responses:
+        "200":
+          description: A page of friendships of the caller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendshipPageDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: List the friendships of the caller
+      tags:
+        - Friendships
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/friendships/between/{userA}/{userB}:
+    get:
+      description: "Returns the friendship of two users, whoever sent the request. Only for administrators: the other RMU APIs ask with their service account before they share something between two users."
+      operationId: getFriendshipBetween
+      parameters:
+        - name: userA
+          required: true
+          in: path
+          description: Identifier of one of the users
+          schema:
+            type: string
+        - name: userB
+          required: true
+          in: path
+          description: Identifier of the other user
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The friendship of the two users
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendshipDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Caller is not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: The users have no friendship
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Get the friendship of two users
+      tags:
+        - Friendships
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/friendships/{id}:
+    get:
+      description: Returns a friendship the caller takes part in. Anybody else, administrators included, gets 404.
+      operationId: getFriendship
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Identifier of the friendship
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The friendship
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendshipDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Friendship not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Get a friendship
+      tags:
+        - Friendships
+      security:
+        - oauth2: []
+          access-token: []
+    patch:
+      description: Changes the status of a friendship. The addressee accepts or rejects a pending request, and either participant blocks a pending or accepted friendship. The same status again changes nothing.
+      operationId: updateFriendship
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Identifier of the friendship
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateFriendshipDto"
+      responses:
+        "200":
+          description: The friendship after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendshipDto"
+        "400":
+          description: Status that cannot follow the current one (invalid-status-transition)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Caller is the requester, not the addressee (either participant can block)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Friendship not found or caller outside it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "409":
+          description: Stale version (version-conflict)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Answer or block a friendship
+      tags:
+        - Friendships
+      security:
+        - oauth2: []
+          access-token: []
+    delete:
+      description: "Deletes a friendship of the caller: it withdraws a request, ends a friendship or lifts a block. A blocked friendship is deleted only by the participant that blocked it."
+      operationId: deleteFriendship
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Identifier of the friendship
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The friendship was deleted
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Blocked friendship and the caller is not the participant that blocked it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Friendship not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Delete a friendship
+      tags:
+        - Friendships
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/friend-invites:
+    post:
+      description: "Creates a single-use link token that works for seven days. The token is only in this answer: the API keeps a hash of it. A user has at most ten active invites."
+      operationId: createFriendInvite
+      parameters: []
+      responses:
+        "201":
+          description: The invite, with its token
+          headers:
+            Location:
+              description: Address of what was created, as a reference relative to the address of the request
+              schema:
+                type: string
+                examples:
+                  - friendships/7f3c2a9e-5b1d-4c8a-9e2f-1a6b3d4c5e7f
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendInviteDto"
+        "400":
+          description: The caller has no RMU profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Caller is not in the rmu-user or rmu-admin group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "409":
+          description: Ten invites are active already (friend-invite-limit)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Create a friend invite
+      tags:
+        - Friend invites
+      security:
+        - oauth2: []
+          access-token: []
+    get:
+      description: Returns the invites of the caller that still work, newest first and without their tokens.
+      operationId: listFriendInvites
+      parameters: []
+      responses:
+        "200":
+          description: The active invites of the caller
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FriendInviteDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: List the friend invites of the caller
+      tags:
+        - Friend invites
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/friend-invites/check:
+    post:
+      description: "Tells who invites with a token, before accepting it. Any signed-in user may ask: knowing the token is the permission. The token goes in the body so it stays out of the access logs."
+      operationId: checkFriendInvite
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FriendInviteTokenDto"
+      responses:
+        "200":
+          description: The invite of the token, without the token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendInviteDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Unknown, expired or used invite (friend-invite-invalid)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Check a friend invite
+      tags:
+        - Friend invites
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/friend-invites/accept:
+    post:
+      description: Makes the caller and the user that created the invite friends, and uses the invite up. A pending or rejected friendship between them becomes accepted. The invite stays usable when it cannot be accepted.
+      operationId: acceptFriendInvite
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FriendInviteTokenDto"
+      responses:
+        "200":
+          description: The accepted friendship
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendshipDto"
+        "400":
+          description: The invite is the caller own (friend-invite-self), or the caller has no RMU profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Caller is not in the rmu-user or rmu-admin group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Unknown, expired or used invite (friend-invite-invalid)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "409":
+          description: Already friends (already-friends) or blocked (friendship-blocked); the invite stays usable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Accept a friend invite
+      tags:
+        - Friend invites
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/friend-invites/{id}:
+    delete:
+      description: Deletes an invite of the caller, so its link stops working.
+      operationId: deleteFriendInvite
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Identifier of the invite
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The invite was deleted
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Invite not found, or not the caller own
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Delete a friend invite
+      tags:
+        - Friend invites
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/user-messages:
+    get:
+      description: "Returns a page of the messages the caller received, newest first. `q` filters them: `readed==null` gives the unread ones."
+      operationId: listMessages
+      parameters:
+        - name: q
+          required: false
+          in: query
+          description: RSQL expression that filters the collection by the fields of its items
+          schema:
+            type: string
+        - name: page
+          required: false
+          in: query
+          description: Number of the page to return, from 0
+          schema:
+            minimum: 0
+            default: 0
+            type: number
+            examples:
+              - 0
+        - name: size
+          required: false
+          in: query
+          description: Items in a page
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 10
+            type: number
+            examples:
+              - 10
+      responses:
+        "200":
+          description: A page of messages of the caller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserMessagePageDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: List the messages of the caller
+      tags:
+        - Messages
+      security:
+        - oauth2: []
+          access-token: []
+    post:
+      description: Sends a message to a user that is an accepted friend of the caller. Administrators, the service accounts of the other RMU APIs among them, send to any user.
+      operationId: createMessage
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserMessageDto"
+      responses:
+        "201":
+          description: The message sent
+          headers:
+            Location:
+              description: Address of what was created, as a reference relative to the address of the request
+              schema:
+                type: string
+                examples:
+                  - friendships/7f3c2a9e-5b1d-4c8a-9e2f-1a6b3d4c5e7f
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserMessageDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Caller is not in the rmu-user or rmu-admin group, or the recipient is not an accepted friend (not-friends)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Recipient not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Send a message
+      tags:
+        - Messages
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/user-messages/{id}/read:
+    patch:
+      description: Records that the caller read a message they received. A message already read keeps its date.
+      operationId: markMessageAsRead
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Identifier of the message
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The message, read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserMessageDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Message not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Mark a message as read
+      tags:
+        - Messages
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/user-messages/{id}:
+    delete:
+      description: Deletes a message the caller received.
+      operationId: deleteMessage
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Identifier of the message
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The message was deleted
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Message not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Delete a message
+      tags:
+        - Messages
+      security:
+        - oauth2: []
+          access-token: []
+info:
+  title: RMU Users API
+  description: |-
+    The Users API keeps the people of RMU Engine: the profile of each user, the friendships between users, the messages
+    they receive and the activation codes that open the content of the rule books. RMU Engine is an online assistant for
+    the Rolemaster Unified role-playing game: a fan project, not affiliated with Iron Crown Enterprises.
+
+    ## What it offers
+
+    - **Users**: the RMU profile of who signs in (display name, image and settings), created from the access token on the
+      first visit, and the administration of accounts and their groups.
+    - **Friendships**: the requests a user sends by display name, their answer (accept, reject or block) and their removal.
+    - **Friend invites**: single-use links that make whoever opens them a friend of who created them.
+    - **Messages**: short notices a user receives from a friend or from the platform.
+    - **Activation codes**: single-use codes that add their user to the groups of the content they open.
+    - **Stats**: counts for the administration.
+
+    Keycloak owns the identity of a user (credentials, email, groups). This API reads it from the access token and changes
+    only the groups and the enabled state of an account, on behalf of an administrator or of a redeemed code.
+
+    ## Access
+
+    Every operation needs an access token of the RMU realm of Keycloak. A user reads and changes what is theirs: their
+    profile, their friendships, their invites and the messages they receive. Sending a friendship request, an invite or a
+    message needs the group `rmu-user`. Administrators (`rmu-admin`) also read every profile, manage accounts and
+    activation codes, and read the friendship of any two users, which is how the other RMU APIs ask with their service
+    account.
+
+    ## Conventions
+
+    - **Search**: collections take `q`, an RSQL expression (`==`, `!=`, `<`, `<=`, `>`, `>=`, `=in=`, `=out=`,
+      `=re=` for a case-insensitive contains; `;` is and, `,` is or).
+    - **Paging**: `page` and `size`, up to 100 items.
+    - **Errors**: `{ statusCode, error, code, message, timestamp, path }`. `code` is stable and meant for clients.
+    - **Concurrent changes**: stored entities carry a `version`. A `PATCH` may send the one it read, and gets 409
+      `version-conflict` when the entity has changed since.
+    - **Created resources**: a 201 carries `Location`, the address of what was created, relative to the address of the
+      request.
+    - **Request limit**: requests are limited per client address, and answer 429 with `Retry-After` beyond the limit.
+  version: 1.0.0
+  contact:
+    name: RMU Engine (Luis Cabrera)
+    url: https://github.com/labcabrera/rmu-api-users/issues
+  license:
+    name: GPL-3.0
+    url: https://www.gnu.org/licenses/gpl-3.0.html
+  x-api-id: rmu-api-users-v1
+  x-audience: internal
+  x-owner-team: rmu-engine
+  x-lifecycle: beta
+tags:
+  - name: Users
+    description: Profile of the caller, and administration of the profiles, groups and accounts of every user.
+  - name: Friendships
+    description: Friendship requests between two users, their answer and their removal.
+  - name: Friend invites
+    description: Single-use links that make whoever accepts them a friend of their creator.
+  - name: Messages
+    description: Messages a user receives from a friend or from the platform.
+  - name: Activation codes
+    description: Single-use codes that give their user access to the content of a rule book.
+  - name: Stats
+    description: Counts for the administration.
+servers:
+  - url: http://localhost/api/users
+    description: Local gateway of rmu-platform
+  - url: http://localhost:3010
+    description: Service started on the host
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: http://localhost/sso/realms/rmu/protocol/openid-connect/auth
+          tokenUrl: http://localhost/sso/realms/rmu/protocol/openid-connect/token
+          scopes:
+            read: Read
+            write: Write
+    access-token:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+  schemas:
+    MonthCountDto:
+      type: object
+      properties:
+        month:
+          type: string
+          description: Month, YYYY-MM in UTC
+          example: 2026-10
+        count:
+          type: number
+          description: Documents created that month
+          example: 3
+      description: How many documents were created in a month.
+      required:
+        - month
+        - count
+    UserStatsDto:
+      type: object
+      properties:
+        total:
+          type: number
+          description: Documents in the collection
+          example: 12
+        byStatus:
+          type: object
+          description: Documents by status
+          additionalProperties:
+            type: number
+        createdByMonth:
+          description: Creations of the last 12 months, oldest first
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthCountDto"
+        active:
+          type: number
+          description: Users who signed in during the last 30 days
+          example: 4
+        newThisMonth:
+          type: number
+          description: Users created this month (UTC)
+          example: 1
+      description: Counts of the user profiles.
+      required:
+        - total
+        - createdByMonth
+        - active
+        - newThisMonth
+    ActivationCodeStatsDto:
+      type: object
+      properties:
+        total:
+          type: number
+          description: Activation codes in all
+          example: 20
+        free:
+          type: number
+          description: Not used and not expired
+          example: 12
+        used:
+          type: number
+          description: Redeemed
+          example: 6
+        expired:
+          type: number
+          description: Not used and past their expiry date
+          example: 2
+      description: Counts of the activation codes, by whether they can still be redeemed.
+      required:
+        - total
+        - free
+        - used
+        - expired
+    UsersApiStatsDto:
+      type: object
+      properties:
+        users:
+          description: Counts of the user profiles
+          allOf:
+            - $ref: "#/components/schemas/UserStatsDto"
+        activationCodes:
+          description: Counts of the activation codes
+          allOf:
+            - $ref: "#/components/schemas/ActivationCodeStatsDto"
+      description: Counts of the API for the administration.
+      required:
+        - users
+        - activationCodes
+    ErrorDto:
+      type: object
+      properties:
+        statusCode:
+          type: number
+          description: HTTP status code
+          example: 404
+        error:
+          type: string
+          description: Error class
+          example: NotFoundError
+        code:
+          type: string
+          description: "Stable error code for clients: not-found, forbidden, validation, bad-request, conflict, version-conflict, duplicate-key..."
+          example: not-found
+        message:
+          description: Error message; a list of messages for request validation errors
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+          example: Friendship 2d7f1e0c-8c5d-4e91-9c1b-4e0c0cf7211e not found
+        timestamp:
+          type: string
+          description: When the error happened
+          example: 2026-05-14T10:00:00.000Z
+        path:
+          type: string
+          description: Request path, without the query string
+          example: /v1/friendships/2d7f1e0c-8c5d-4e91-9c1b-4e0c0cf7211e
+      description: An error of the API.
+      required:
+        - statusCode
+        - error
+        - code
+        - message
+        - timestamp
+        - path
+    UserSettingsDto:
+      type: object
+      properties:
+        measurementSystem:
+          type: string
+          description: Measurement system used by the user
+          enum:
+            - metric
+            - imperial
+      description: The settings of a user.
+      required:
+        - measurementSystem
+    UserDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: "Unique identifier of the user: the subject of their access tokens"
+          example: b9d2b52d-5b4d-4ab7-a59d-93bb67e32ce1
+        name:
+          type: string
+          description: Display name of the user in RMU, unique ignoring case
+          example: alice
+        email:
+          type: string
+          description: Email address of the account, from the access token. Empty when the token has none
+        emailVerified:
+          type: boolean
+          description: Whether Keycloak has verified the email address
+          example: true
+        enabled:
+          type: boolean
+          description: Whether the account can sign in
+          example: true
+        features:
+          description: Keycloak groups of the user, which decide what they may do and which rule books they read
+          example:
+            - rmu-user
+            - rmu-core-law
+          type: array
+          items:
+            type: string
+        settings:
+          description: Settings the user chose
+          allOf:
+            - $ref: "#/components/schemas/UserSettingsDto"
+        imageUrl:
+          type:
+            - string
+            - "null"
+          description: Address of the profile image. Null when the user has none
+          example: null
+        identityProvider:
+          type: string
+          description: "How the user signs in: local (username/password) or the identity provider alias"
+          example: local
+        firstName:
+          type:
+            - string
+            - "null"
+          description: Given name, from the access token
+          example: Alice
+        lastName:
+          type:
+            - string
+            - "null"
+          description: Family name, from the access token
+          example: Liddell
+        lastLoginAt:
+          type:
+            - string
+            - "null"
+          description: Last time the user opened RMU, recorded at most once per hour
+          format: date-time
+          example: 2026-10-19T10:00:00.000Z
+        createdAt:
+          type: string
+          description: When the profile was created
+          format: date-time
+          example: 2026-10-19T10:00:00.000Z
+        updatedAt:
+          type:
+            - string
+            - "null"
+          description: Last change of the profile. Null when it never changed
+          format: date-time
+          example: null
+        version:
+          type: number
+          description: "Version of optimistic concurrency: send it back in the PATCH to detect a concurrent change"
+          example: 0
+      description: "The RMU profile of a user: what Keycloak says about the account and what the user chose in RMU."
+      required:
+        - id
+        - name
+        - email
+        - emailVerified
+        - enabled
+        - features
+        - settings
+        - imageUrl
+        - identityProvider
+        - firstName
+        - lastName
+        - lastLoginAt
+        - createdAt
+        - updatedAt
+        - version
+    UpdateCurrentUserSettingsDto:
+      type: object
+      properties:
+        measurementSystem:
+          type: string
+          description: Measurement system used by the user
+          enum:
+            - metric
+            - imperial
+      description: The settings of the caller to change.
+    UpdateCurrentUserDto:
+      type: object
+      properties:
+        name:
+          type: string
+          description: "Display name in RMU, unique ignoring case: 3 to 32 letters, digits, spaces, dots, dashes and underscores, starting with a letter or a digit"
+          example: alice
+        settings:
+          description: Settings to change
+          allOf:
+            - $ref: "#/components/schemas/UpdateCurrentUserSettingsDto"
+        imageUrl:
+          type:
+            - string
+            - "null"
+          description: Address of the profile image. Null removes it
+        version:
+          type: number
+          description: Version the client read (from the GET); a different stored version is a 409
+          example: 3
+      description: The fields of the profile of the caller to change. Those left out keep their value.
+    PaginationDto:
+      type: object
+      properties:
+        page:
+          type: number
+          description: Current page number
+          example: 0
+        size:
+          type: number
+          description: Number of items per page
+          example: 10
+        totalElements:
+          type: number
+          description: Total number of elements
+          example: 42
+        totalPages:
+          type: number
+          description: Total number of pages
+          example: 5
+      description: Position of a page in its collection.
+      required:
+        - page
+        - size
+        - totalElements
+        - totalPages
+    UserPageDto:
+      type: object
+      properties:
+        content:
+          description: The profiles of the page
+          type: array
+          items:
+            $ref: "#/components/schemas/UserDto"
+        pagination:
+          description: Position of the page in the collection
+          allOf:
+            - $ref: "#/components/schemas/PaginationDto"
+      description: A page of user profiles.
+      required:
+        - content
+        - pagination
+    UpdateUserGroupsDto:
+      type: object
+      properties:
+        groups:
+          type: array
+          description: Managed realm groups the user must belong to; the managed groups not listed are removed
+          example:
+            - rmu-user
+            - rmu-core-law
+          items:
+            type: string
+            enum:
+              - rmu-user
+              - rmu-admin
+              - rmu-core-law
+              - rmu-spell-law
+              - rmu-treasure-law
+              - rmu-creature-law-i
+      description: The managed groups a user must belong to.
+      required:
+        - groups
+    UpdateUserDto:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          description: Whether the account can sign in
+          example: false
+      description: Whether the account of a user is enabled.
+      required:
+        - enabled
+    CreateActivationCodeDto:
+      type: object
+      properties:
+        expiresAt:
+          type: string
+          description: Date after which the codes can no longer be redeemed. Without it they do not expire
+          example: 2026-12-31T23:59:59.000Z
+          format: date-time
+        features:
+          type: array
+          description: "Features the codes give access to: each one is a rule book"
+          example:
+            - core-law
+          items:
+            type: string
+            enum:
+              - core-law
+              - creature-law-i
+              - treasure-law
+              - spell-law
+        count:
+          type: number
+          description: Number of codes to create
+          example: 1
+          default: 1
+          minimum: 1
+          maximum: 100
+        note:
+          type: string
+          description: "Note of the administrator: who the code was given to, or why"
+          example: Club night, table 2
+          maxLength: 200
+      description: "The activation codes to create: how many, for which features and until when."
+      required:
+        - features
+    ActivationCodeDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier of the activation code
+          example: 2d7f1e0c-8c5d-4e91-9c1b-4e0c0cf7211e
+        code:
+          type: string
+          description: Activation code value that can be redeemed by a user
+          example: K4M2Q8XZ
+        owner:
+          type: string
+          description: Identifier of the user that owns the activation code
+          example: b9d2b52d-5b4d-4ab7-a59d-93bb67e32ce1
+        features:
+          type: array
+          description: Features enabled when the activation code is redeemed
+          example:
+            - core-law
+            - spell-law
+          items:
+            type: string
+            enum:
+              - core-law
+              - creature-law-i
+              - treasure-law
+              - spell-law
+        createdAt:
+          type: string
+          description: Date when the activation code was created
+          example: 2026-05-14T10:30:00.000Z
+          format: date-time
+        expiresAt:
+          type: string
+          description: Expiration date of the activation code
+          example: 2026-12-31T23:59:59.000Z
+          format: date-time
+        activatedAt:
+          type:
+            - string
+            - "null"
+          description: Date when the activation code was redeemed
+          example: 2026-06-01T08:15:00.000Z
+          format: date-time
+        activatedBy:
+          type:
+            - string
+            - "null"
+          description: Identifier of the user that redeemed the activation code
+          example: 6beaa3fb-7e2a-4868-b926-89cf9fd9e71a
+        note:
+          type:
+            - string
+            - "null"
+          description: "Note of the administrator: who the code was given to, or why"
+        updatedAt:
+          type:
+            - string
+            - "null"
+          description: Date when the activation code was last updated
+          example: 2026-06-01T08:15:00.000Z
+          format: date-time
+        version:
+          type: number
+          description: "Version of optimistic concurrency: send it back in the PATCH to detect a concurrent change"
+          example: 0
+      description: A single-use code that gives whoever redeems it access to the content of its features.
+      required:
+        - id
+        - code
+        - owner
+        - features
+        - createdAt
+        - version
+    ActivationCodePageDto:
+      type: object
+      properties:
+        content:
+          description: The activation codes of the page
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivationCodeDto"
+        pagination:
+          description: Position of the page in the collection
+          allOf:
+            - $ref: "#/components/schemas/PaginationDto"
+      description: A page of activation codes.
+      required:
+        - content
+        - pagination
+    ActivateActivationCodeDto:
+      type: object
+      properties:
+        code:
+          type: string
+          description: "Value of the code: letters and digits"
+          example: ABCD1234
+      description: The activation code to check or to redeem.
+      required:
+        - code
+    UpdateActivationCodeDto:
+      type: object
+      properties:
+        code:
+          type: string
+          description: "New value of the code: letters and digits, unique among all codes"
+          example: ABCD1234
+        expiresAt:
+          type: string
+          description: Date after which the code can no longer be redeemed
+          example: 2026-12-31T23:59:59.000Z
+          format: date-time
+        activatedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Date the code was redeemed. Null makes a used code free again
+          example: 2026-06-01T12:00:00.000Z
+        features:
+          type: array
+          description: "Features the code gives access to: each one is a rule book"
+          example:
+            - core-law
+          items:
+            type: string
+            enum:
+              - core-law
+              - creature-law-i
+              - treasure-law
+              - spell-law
+        note:
+          type:
+            - string
+            - "null"
+          description: "Note of the administrator: who the code was given to, or why"
+          example: Club night, table 2
+          maxLength: 200
+        version:
+          type: number
+          description: Version the client read (from the GET); a different stored version is a 409
+          example: 3
+      description: The fields of an activation code to change. Those left out keep their value.
+    CreateFriendshipRequestDto:
+      type: object
+      properties:
+        addresseeName:
+          type: string
+          description: Exact display name (case-insensitive) of the user receiving the request; email addresses and Keycloak usernames find nobody
+          example: alice
+        message:
+          type:
+            - string
+            - "null"
+          description: Text the addressee reads with the request
+          example: Want to connect?
+          maxLength: 500
+      description: A friendship request to another user.
+      required:
+        - addresseeName
+    FriendshipDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier of the friendship
+          example: 2d7f1e0c-8c5d-4e91-9c1b-4e0c0cf7211e
+        requesterId:
+          type: string
+          description: Id of the user that sent the request
+          example: b9d2b52d-5b4d-4ab7-a59d-93bb67e32ce1
+        requesterName:
+          type: string
+          description: Display name of the requester when the request was sent
+          example: alice
+        addresseeId:
+          type: string
+          description: Id of the user that receives the request
+          example: 6beaa3fb-7e2a-4868-b926-89cf9fd9e71a
+        addresseeName:
+          type: string
+          description: Display name of the addressee when the request was sent
+          example: bob
+        status:
+          type: string
+          description: pending -> accepted | rejected | blocked, accepted -> blocked; a new request reopens a rejected one. Either participant can block; only the addressee can accept or reject
+          enum:
+            - pending
+            - accepted
+            - rejected
+            - blocked
+          example: pending
+        blockedBy:
+          type:
+            - string
+            - "null"
+          description: "Id of the participant that blocked the friendship: only that user can delete the block. Null unless blocked"
+          example: null
+        message:
+          type:
+            - string
+            - "null"
+          description: Message of the request
+          example: Shall we play?
+        createdAt:
+          type: string
+          description: Creation timestamp
+          format: date-time
+          example: 2026-05-14T10:00:00.000Z
+        updatedAt:
+          type:
+            - string
+            - "null"
+          description: Last change of status
+          format: date-time
+          example: null
+        version:
+          type: number
+          description: "Version of optimistic concurrency: send it back in the PATCH to detect a concurrent change"
+          example: 0
+      description: The relation between two users, from the request of one of them to its answer.
+      required:
+        - id
+        - requesterId
+        - requesterName
+        - addresseeId
+        - addresseeName
+        - status
+        - blockedBy
+        - message
+        - createdAt
+        - updatedAt
+        - version
+    FriendshipPageDto:
+      type: object
+      properties:
+        content:
+          description: The friendships of the page
+          type: array
+          items:
+            $ref: "#/components/schemas/FriendshipDto"
+        pagination:
+          description: Position of the page in the collection
+          allOf:
+            - $ref: "#/components/schemas/PaginationDto"
+      description: A page of friendships.
+      required:
+        - content
+        - pagination
+    UpdateFriendshipDto:
+      type: object
+      properties:
+        status:
+          type: string
+          description: "Status to move the friendship to: accepted or rejected by the addressee of a pending request, blocked by either participant"
+          enum:
+            - pending
+            - accepted
+            - rejected
+            - blocked
+          example: accepted
+        version:
+          type: number
+          description: Version the client read (from the GET); a different stored version is a 409
+          example: 3
+      description: The new status of a friendship.
+      required:
+        - status
+    FriendInviteDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier of the invite
+          example: 2d7f1e0c-8c5d-4e91-9c1b-4e0c0cf7211e
+        inviterId:
+          type: string
+          description: Id of the user that invites
+          example: b9d2b52d-5b4d-4ab7-a59d-93bb67e32ce1
+        inviterName:
+          type: string
+          description: Display name of the user that invites
+          example: alice
+        createdAt:
+          type: string
+          format: date-time
+          description: When the invite was created
+          example: 2026-05-14T10:00:00.000Z
+        expiresAt:
+          type: string
+          format: date-time
+          description: "When the link stops working: seven days after its creation"
+          example: 2026-05-21T10:00:00.000Z
+        token:
+          type: string
+          description: "Token of the link. Only in the answer of the creation: it is not stored and cannot be read again"
+          example: q3Yt0m3S1x5j1vXo2pQ9cN8bL4aK7dF6
+      description: A single-use link that makes whoever accepts it a friend of the user that created it.
+      required:
+        - id
+        - inviterId
+        - inviterName
+        - createdAt
+        - expiresAt
+    FriendInviteTokenDto:
+      type: object
+      properties:
+        token:
+          type: string
+          description: Token of the invite link
+          example: q3Yt0m3S1x5j1vXo2pQ9cN8bL4aK7dF6
+      description: The token of an invite link.
+      required:
+        - token
+    UserMessageDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique identifier of the message
+          example: 2d7f1e0c-8c5d-4e91-9c1b-4e0c0cf7211e
+        userId:
+          type: string
+          description: Identifier of the user that received the message
+          example: b9d2b52d-5b4d-4ab7-a59d-93bb67e32ce1
+        from:
+          type: string
+          description: Identifier of the user that sent the message
+          example: a1b2c3d4-1234-5678-9abc-def012345678
+        message:
+          type: string
+          description: Message text
+          example: Your activation code has been redeemed
+        type:
+          type: string
+          description: "Kind of message: a plain notice or one that asks for attention"
+          enum:
+            - info
+            - alert
+          example: info
+        readed:
+          type:
+            - string
+            - "null"
+          description: Date when the message was read. Null means unread
+          example: 2026-05-14T10:30:00.000Z
+          format: date-time
+        createdAt:
+          type: string
+          description: Date when the message was created
+          example: 2026-05-14T10:00:00.000Z
+          format: date-time
+        version:
+          type: number
+          description: Version of the stored message, which grows with each change
+          example: 0
+      description: A message a user received.
+      required:
+        - id
+        - userId
+        - from
+        - message
+        - type
+        - createdAt
+        - version
+    UserMessagePageDto:
+      type: object
+      properties:
+        content:
+          description: The messages of the page
+          type: array
+          items:
+            $ref: "#/components/schemas/UserMessageDto"
+        pagination:
+          description: Position of the page in the collection
+          allOf:
+            - $ref: "#/components/schemas/PaginationDto"
+      description: A page of messages.
+      required:
+        - content
+        - pagination
+    CreateUserMessageDto:
+      type: object
+      properties:
+        message:
+          type: string
+          description: Message text
+          example: Your activation code has been redeemed
+          maxLength: 1000
+        recipientId:
+          type: string
+          description: Identifier of the user that receives the message
+          example: b9d2b52d-5b4d-4ab7-a59d-93bb67e32ce1
+        type:
+          type: string
+          description: "Kind of message: a plain notice or one that asks for attention"
+          enum:
+            - info
+            - alert
+          example: info
+      description: A message to send to a user.
+      required:
+        - message
+        - recipientId
+        - type
+externalDocs:
+  description: Project documentation
+  url: https://github.com/labcabrera/rmu-api-users/tree/master/docs

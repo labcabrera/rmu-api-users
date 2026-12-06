@@ -1,7 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { ApiErrors } from '../../../shared/interfaces/http/api-errors.decorator.js';
+import { ApiCreated } from '../../../shared/interfaces/http/created-location.js';
 import type { AuthenticatedUser } from '../../../shared/interfaces/http/authenticated-request.js';
 import { CurrentUser } from '../../../shared/interfaces/http/current-user.decorator.js';
 import { JwtAuthGuard } from '../../../shared/infrastructure/security/jwt-auth.guard.js';
@@ -18,7 +19,7 @@ import { UserMessagePageDto } from './dto/user-message-page.dto.js';
 
 @UseGuards(JwtAuthGuard)
 @Controller('v1/user-messages')
-@ApiTags('Message')
+@ApiTags('Messages')
 export class MessageController {
   constructor(
     private readonly queryBus: QueryBus,
@@ -28,10 +29,11 @@ export class MessageController {
   @Get('')
   @ApiOperation({
     operationId: 'listMessages',
-    summary: 'List the messages of the caller, newest first',
-    description: 'q filters with RSQL inside the messages of the caller: `readed==null` gives the unread ones.',
+    summary: 'List the messages of the caller',
+    description:
+      'Returns a page of the messages the caller received, newest first. `q` filters them: `readed==null` gives the unread ones.',
   })
-  @ApiOkResponse({ type: UserMessagePageDto, description: 'Success' })
+  @ApiOkResponse({ type: UserMessagePageDto, description: 'A page of messages of the caller' })
   @ApiErrors()
   async findUnread(@CurrentUser() user: AuthenticatedUser, @Query() dto: PagedQueryDto): Promise<UserMessagePageDto> {
     const userId = user.id;
@@ -42,8 +44,13 @@ export class MessageController {
   }
 
   @Post('')
-  @ApiOperation({ operationId: 'createMessage', summary: 'Create user message' })
-  @ApiCreatedResponse({ type: UserMessageDto, description: 'Created' })
+  @ApiOperation({
+    operationId: 'createMessage',
+    summary: 'Send a message',
+    description:
+      'Sends a message to a user that is an accepted friend of the caller. Administrators, the service accounts of the other RMU APIs among them, send to any user.',
+  })
+  @ApiCreated(UserMessageDto, 'The message sent')
   @ApiErrors({
     403: 'Caller is not in the rmu-user or rmu-admin group, or the recipient is not an accepted friend (not-friends)',
     404: 'Recipient not found',
@@ -57,8 +64,13 @@ export class MessageController {
   }
 
   @Patch(':id/read')
-  @ApiOperation({ operationId: 'markMessageAsRead', summary: 'Mark user message as read' })
-  @ApiOkResponse({ type: UserMessageDto, description: 'Success' })
+  @ApiOperation({
+    operationId: 'markMessageAsRead',
+    summary: 'Mark a message as read',
+    description: 'Records that the caller read a message they received. A message already read keeps its date.',
+  })
+  @ApiParam({ name: 'id', description: 'Identifier of the message' })
+  @ApiOkResponse({ type: UserMessageDto, description: 'The message, read' })
   @ApiErrors({ 404: 'Message not found' })
   async markAsRead(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<UserMessageDto> {
     const userId = user.id;
@@ -71,8 +83,13 @@ export class MessageController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ operationId: 'deleteMessage', summary: 'Delete user message' })
-  @ApiNoContentResponse({ description: 'Deleted' })
+  @ApiOperation({
+    operationId: 'deleteMessage',
+    summary: 'Delete a message',
+    description: 'Deletes a message the caller received.',
+  })
+  @ApiParam({ name: 'id', description: 'Identifier of the message' })
+  @ApiNoContentResponse({ description: 'The message was deleted' })
   @ApiErrors({ 404: 'Message not found' })
   async delete(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<void> {
     const userId = user.id;

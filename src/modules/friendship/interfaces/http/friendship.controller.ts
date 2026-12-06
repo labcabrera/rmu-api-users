@@ -1,7 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { ApiErrors } from '../../../shared/interfaces/http/api-errors.decorator.js';
+import { ApiCreated } from '../../../shared/interfaces/http/created-location.js';
 import type { AuthenticatedUser } from '../../../shared/interfaces/http/authenticated-request.js';
 import { CurrentUser } from '../../../shared/interfaces/http/current-user.decorator.js';
 import { JwtAuthGuard } from '../../../shared/infrastructure/security/jwt-auth.guard.js';
@@ -21,7 +22,7 @@ import { UpdateFriendshipDto } from './dto/update-friendship.dto.js';
 
 @UseGuards(JwtAuthGuard)
 @Controller('v1/friendships')
-@ApiTags('Friendship')
+@ApiTags('Friendships')
 export class FriendshipController {
   constructor(
     private readonly queryBus: QueryBus,
@@ -29,8 +30,13 @@ export class FriendshipController {
   ) {}
 
   @Post('')
-  @ApiOperation({ operationId: 'createFriendshipRequest', summary: 'Create friendship request' })
-  @ApiCreatedResponse({ type: FriendshipDto, description: 'Created' })
+  @ApiOperation({
+    operationId: 'createFriendshipRequest',
+    summary: 'Send a friendship request',
+    description:
+      'Sends a request to the user with that exact display name, ignoring case. A request the addressee rejected before is opened again. A user sends at most twenty requests in twenty-four hours: beyond them the answer is 429 `friend-request-limit`.',
+  })
+  @ApiCreated(FriendshipDto, 'The friendship, pending the answer of the addressee')
   @ApiErrors({
     400: 'Unknown addressee, or the caller itself',
     403: 'Caller is not in the rmu-user or rmu-admin group',
@@ -45,8 +51,13 @@ export class FriendshipController {
   }
 
   @Get('')
-  @ApiOperation({ operationId: 'listFriendships', summary: 'List current friendships' })
-  @ApiOkResponse({ type: FriendshipPageDto, description: 'Success' })
+  @ApiOperation({
+    operationId: 'listFriendships',
+    summary: 'List the friendships of the caller',
+    description:
+      'Returns a page of the friendships the caller takes part in, as requester or addressee, in any status. `q` filters them: `status==accepted` gives the friends.',
+  })
+  @ApiOkResponse({ type: FriendshipPageDto, description: 'A page of friendships of the caller' })
   @ApiErrors()
   async find(@CurrentUser() user: AuthenticatedUser, @Query() query: PagedQueryDto): Promise<FriendshipPageDto> {
     const userId = user.id;
@@ -59,9 +70,13 @@ export class FriendshipController {
   @Get('between/:userA/:userB')
   @ApiOperation({
     operationId: 'getFriendshipBetween',
-    summary: 'Friendship of two users, in either direction (admins: other APIs with the service token, spec 069)',
+    summary: 'Get the friendship of two users',
+    description:
+      'Returns the friendship of two users, whoever sent the request. Only for administrators: the other RMU APIs ask with their service account before they share something between two users.',
   })
-  @ApiOkResponse({ type: FriendshipDto, description: 'Success' })
+  @ApiParam({ name: 'userA', description: 'Identifier of one of the users' })
+  @ApiParam({ name: 'userB', description: 'Identifier of the other user' })
+  @ApiOkResponse({ type: FriendshipDto, description: 'The friendship of the two users' })
   @ApiErrors({ 403: 'Caller is not an admin', 404: 'The users have no friendship' })
   async findBetween(
     @CurrentUser() user: AuthenticatedUser,
@@ -75,8 +90,13 @@ export class FriendshipController {
   }
 
   @Get(':id')
-  @ApiOperation({ operationId: 'getFriendship', summary: 'Get friendship by id' })
-  @ApiOkResponse({ type: FriendshipDto, description: 'Success' })
+  @ApiOperation({
+    operationId: 'getFriendship',
+    summary: 'Get a friendship',
+    description: 'Returns a friendship the caller takes part in. Anybody else, administrators included, gets 404.',
+  })
+  @ApiParam({ name: 'id', description: 'Identifier of the friendship' })
+  @ApiOkResponse({ type: FriendshipDto, description: 'The friendship' })
   @ApiErrors({ 404: 'Friendship not found' })
   async findById(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<FriendshipDto> {
     const userId = user.id;
@@ -85,8 +105,14 @@ export class FriendshipController {
   }
 
   @Patch(':id')
-  @ApiOperation({ operationId: 'updateFriendship', summary: 'Update friendship' })
-  @ApiOkResponse({ type: FriendshipDto, description: 'Success' })
+  @ApiOperation({
+    operationId: 'updateFriendship',
+    summary: 'Answer or block a friendship',
+    description:
+      'Changes the status of a friendship. The addressee accepts or rejects a pending request, and either participant blocks a pending or accepted friendship. The same status again changes nothing.',
+  })
+  @ApiParam({ name: 'id', description: 'Identifier of the friendship' })
+  @ApiOkResponse({ type: FriendshipDto, description: 'The friendship after the change' })
   @ApiErrors({
     400: 'Status that cannot follow the current one (invalid-status-transition)',
     403: 'Caller is the requester, not the addressee (either participant can block)',
@@ -103,8 +129,14 @@ export class FriendshipController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ operationId: 'deleteFriendship', summary: 'Delete friendship' })
-  @ApiNoContentResponse({ description: 'Deleted' })
+  @ApiOperation({
+    operationId: 'deleteFriendship',
+    summary: 'Delete a friendship',
+    description:
+      'Deletes a friendship of the caller: it withdraws a request, ends a friendship or lifts a block. A blocked friendship is deleted only by the participant that blocked it.',
+  })
+  @ApiParam({ name: 'id', description: 'Identifier of the friendship' })
+  @ApiNoContentResponse({ description: 'The friendship was deleted' })
   @ApiErrors({ 403: 'Blocked friendship and the caller is not the participant that blocked it', 404: 'Friendship not found' })
   async delete(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<void> {
     const userId = user.id;

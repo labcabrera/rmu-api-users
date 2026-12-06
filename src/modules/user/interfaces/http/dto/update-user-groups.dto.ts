@@ -1,7 +1,8 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiSchema } from '@nestjs/swagger';
 import { ArrayUnique, IsArray, IsIn } from 'class-validator';
 import { MANAGED_GROUPS, type ManagedGroup } from '../../../../shared/domain/entities/user-roles.js';
 
+@ApiSchema({ description: 'The managed groups a user must belong to.' })
 export class UpdateUserGroupsDto {
   @ApiProperty({
     description: 'Managed realm groups the user must belong to; the managed groups not listed are removed',

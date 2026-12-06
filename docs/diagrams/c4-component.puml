@@ -1,0 +1,40 @@
+@startuml c4-component
+!include <C4/C4_Component>
+
+title rmu-api-users - Components
+
+System_Ext(frontends, "RMU Engine frontends", "Shell and micro frontends.")
+System_Ext(rmu_apis, "rmu-api-core and rmu-api-strategic", "Realms and campaigns, shared between friends.")
+System_Ext(keycloak, "Keycloak", "Identity provider of the rmu realm.")
+System_Ext(kafka, "Kafka", "Event broker.")
+
+System_Boundary(users, "rmu-api-users") {
+  Component(rest_api, "REST controllers", "NestJS", "Expose the operations of the OpenAPI contract and validate requests.")
+  Component(security, "Authentication", "Passport JWT", "Validates access tokens and gives the id and the groups of the caller.")
+  Component(handlers, "Command and query handlers", "NestJS CQRS", "Run the use cases of each module and check what the caller may do.")
+  Component(provisioning, "Profile provisioning", "TypeScript", "Creates and updates a profile from the claims of the access token.")
+  Component(domain, "Domain model", "TypeScript", "Users, friendships, friend invites, messages and activation codes.")
+  Component(repositories, "Repository adapters", "Mongoose", "Load and save aggregates with a version check.")
+  Component(publisher, "Domain event publisher", "kafkajs", "Publishes the events of users and friendships.")
+  Component(iam_client, "Keycloak client", "fetch", "Reads groups, changes the groups of a user and enables or disables an account.")
+  ContainerDb(database, "Users database", "MongoDB", "Stores profiles, friendships, invites, messages and activation codes.")
+}
+
+Rel(frontends, rest_api, "Read and change profiles, friendships, invites, messages and activation codes", "REST/HTTPS")
+Rel(rmu_apis, rest_api, "Read friendships and profiles", "REST/HTTP")
+Rel(rest_api, security, "Authenticates through")
+Rel(security, keycloak, "Reads the signing keys", "HTTP")
+Rel(rest_api, handlers, "Dispatches commands and queries to")
+Rel(handlers, provisioning, "Reads the profile of the caller through")
+Rel(handlers, domain, "Applies the rules of")
+Rel(handlers, repositories, "Loads and saves through")
+Rel(provisioning, repositories, "Loads and saves through")
+Rel(handlers, publisher, "Publishes events through")
+Rel(provisioning, publisher, "Publishes events through")
+Rel(handlers, iam_client, "Changes groups and accounts through")
+Rel(repositories, database, "Reads and writes", "MongoDB wire protocol")
+Rel(publisher, kafka, "Publishes user and friendship events", "Kafka")
+Rel(iam_client, keycloak, "Gets its service token and calls the admin API", "HTTP")
+
+SHOW_LEGEND()
+@enduml

@@ -1,7 +1,8 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiSchema } from '@nestjs/swagger';
 import { Friendship } from '../../../domain/aggregates/friendship.js';
 import { FRIENDSHIP_STATUSES, type FriendshipStatus } from '../../../domain/value-objects/friendship-status.vo.js';
 
+@ApiSchema({ description: 'The relation between two users, from the request of one of them to its answer.' })
 export class FriendshipDto {
   @ApiProperty({ description: 'Unique identifier of the friendship', example: '2d7f1e0c-8c5d-4e91-9c1b-4e0c0cf7211e' })
   id: string;
