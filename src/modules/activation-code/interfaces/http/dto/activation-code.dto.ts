@@ -1,8 +1,9 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { IsString } from 'class-validator';
 import { ActivationCode } from '../../../domain/aggregates/activation-code.js';
 import { ACTIVATION_FEATURES, type ActivationFeature } from '../../../domain/aggregates/activation-code-props.js';
 
+@ApiSchema({ description: 'A single-use code that gives whoever redeems it access to the content of its features.' })
 export class ActivationCodeDto {
   @ApiProperty({
     description: 'Unique identifier of the activation code',
@@ -13,7 +14,7 @@ export class ActivationCodeDto {
 
   @ApiProperty({
     description: 'Activation code value that can be redeemed by a user',
-    example: 'RMU-9K4M-2Q8X',
+    example: 'K4M2Q8XZ',
   })
   code: string;
 

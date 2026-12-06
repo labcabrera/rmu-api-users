@@ -1,14 +1,15 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiSchema } from '@nestjs/swagger';
 import { Page } from '../../../../shared/application/pagination/page.js';
 import { PaginationDto } from '../../../../shared/interfaces/http/dto/page.dto.js';
 import { Friendship } from '../../../domain/aggregates/friendship.js';
 import { FriendshipDto } from './friendship.dto.js';
 
+@ApiSchema({ description: 'A page of friendships.' })
 export class FriendshipPageDto {
-  @ApiProperty({ type: [FriendshipDto] })
+  @ApiProperty({ type: [FriendshipDto], description: 'The friendships of the page' })
   content: FriendshipDto[];
 
-  @ApiProperty({ type: PaginationDto })
+  @ApiProperty({ type: PaginationDto, description: 'Position of the page in the collection' })
   pagination: PaginationDto;
 
   static fromPage(page: Page<Friendship>): FriendshipPageDto {
