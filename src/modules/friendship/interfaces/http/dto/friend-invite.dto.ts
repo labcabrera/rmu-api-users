@@ -1,7 +1,8 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { IsString, Matches } from 'class-validator';
 import { FriendInvite } from '../../../domain/aggregates/friend-invite.js';
 
+@ApiSchema({ description: 'A single-use link that makes whoever accepts it a friend of the user that created it.' })
 export class FriendInviteDto {
   @ApiProperty({ description: 'Unique identifier of the invite', example: '2d7f1e0c-8c5d-4e91-9c1b-4e0c0cf7211e' })
   id: string;
@@ -12,10 +13,15 @@ export class FriendInviteDto {
   @ApiProperty({ description: 'Display name of the user that invites', example: 'alice' })
   inviterName: string;
 
-  @ApiProperty({ type: String, format: 'date-time', description: 'Creation timestamp' })
+  @ApiProperty({ type: String, format: 'date-time', description: 'When the invite was created', example: '2026-05-14T10:00:00.000Z' })
   createdAt: Date;
 
-  @ApiProperty({ type: String, format: 'date-time', description: 'When the link stops working (7 days after its creation)' })
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    description: 'When the link stops working: seven days after its creation',
+    example: '2026-05-21T10:00:00.000Z',
+  })
   expiresAt: Date;
 
   @ApiPropertyOptional({
@@ -37,6 +43,7 @@ export class FriendInviteDto {
 }
 
 /** The token goes in the body, out of the access logs (spec 070, decision 6). */
+@ApiSchema({ description: 'The token of an invite link.' })
 export class FriendInviteTokenDto {
   @ApiProperty({ description: 'Token of the invite link', example: 'q3Yt0m3S1x5j1vXo2pQ9cN8bL4aK7dF6' })
   @IsString()

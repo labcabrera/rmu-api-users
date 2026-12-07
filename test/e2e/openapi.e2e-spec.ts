@@ -25,19 +25,32 @@ describe('OpenAPI', () => {
     );
   });
 
-  type Operation = { security?: unknown[]; responses?: Record<string, { content?: Record<string, { schema?: unknown }> }> };
+  type Operation = {
+    security?: unknown[];
+    responses?: Record<string, { headers?: Record<string, unknown>; content?: Record<string, { schema?: unknown }> }>;
+  };
   const operations = async () => {
     const spec = (await request(e2e.server).get('/api-spec')).body as { paths: Record<string, Record<string, Operation>> };
     return spec.paths;
   };
 
-  it('documents the health check without security and every other operation with it', async () => {
+  it('documents every operation with security, and leaves the operational endpoints out of the contract', async () => {
     const paths = await operations();
-    expect(paths['/v1/health'].get.security).toBeUndefined();
-    for (const [path, methods] of Object.entries(paths)) {
-      if (path === '/v1/health') continue;
+    expect(paths['/v1/health']).toBeUndefined();
+    expect(paths['/v1/info']).toBeUndefined();
+    for (const methods of Object.values(paths)) {
       for (const operation of Object.values(methods)) expect(operation.security).toEqual([{ oauth2: [], 'access-token': [] }]);
     }
+  });
+
+  it('documents the Location header of every 201', async () => {
+    const paths = await operations();
+    const created = Object.values(paths)
+      .flatMap(methods => Object.values(methods))
+      .map(operation => operation.responses?.['201'])
+      .filter(response => response !== undefined);
+    expect(created).toHaveLength(4);
+    for (const response of created) expect(response.headers?.Location).toBeDefined();
   });
 
   it('documents the error body with an example of this API', async () => {

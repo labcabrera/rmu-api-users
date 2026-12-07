@@ -1,7 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { ApiErrors } from '../../../shared/interfaces/http/api-errors.decorator.js';
+import { ApiCreated } from '../../../shared/interfaces/http/created-location.js';
 import type { AuthenticatedUser } from '../../../shared/interfaces/http/authenticated-request.js';
 import { CurrentUser } from '../../../shared/interfaces/http/current-user.decorator.js';
 import { JwtAuthGuard } from '../../../shared/infrastructure/security/jwt-auth.guard.js';
@@ -23,7 +24,7 @@ import { CheckActivationCodeQuery } from '../../application/cqrs/queries/check-a
 
 @UseGuards(JwtAuthGuard)
 @Controller('v1/activation-codes')
-@ApiTags('ActivationCode')
+@ApiTags('Activation codes')
 export class ActivationCodeController {
   constructor(
     private readonly queryBus: QueryBus,
@@ -31,8 +32,17 @@ export class ActivationCodeController {
   ) {}
 
   @Post('')
-  @ApiOperation({ operationId: 'createActivationCodes', summary: 'Create activation codes' })
-  @ApiCreatedResponse({ type: ActivationCodeDto, isArray: true, description: 'Created' })
+  @ApiOperation({
+    operationId: 'createActivationCodes',
+    summary: 'Create activation codes',
+    description:
+      'Creates one or several codes with random values, all for the same features, expiry date and note. Only for administrators.',
+  })
+  @ApiCreated([ActivationCodeDto], 'The codes created', created =>
+    created.body.length === 1
+      ? `activation-codes/${created.body[0].id}`
+      : `activation-codes?q=id=in=(${created.body.map(code => code.id).join(',')})`,
+  )
   @ApiErrors({ 403: 'Caller is not in the rmu-admin group' })
   async create(@CurrentUser() user: AuthenticatedUser, @Body() body: CreateActivationCodeDto): Promise<ActivationCodeDto[]> {
     const owner = user.id;
@@ -45,8 +55,13 @@ export class ActivationCodeController {
   }
 
   @Get('')
-  @ApiOperation({ operationId: 'listActivationCodes', summary: 'List activation codes' })
-  @ApiOkResponse({ type: ActivationCodePageDto, description: 'Success' })
+  @ApiOperation({
+    operationId: 'listActivationCodes',
+    summary: 'List activation codes',
+    description:
+      'Returns a page of the activation codes that match the search, whoever created them. `q` filters them: `activatedAt==null` gives the ones nobody has redeemed. Only for administrators.',
+  })
+  @ApiOkResponse({ type: ActivationCodePageDto, description: 'A page of activation codes' })
   @ApiErrors({ 403: 'Caller is not in the rmu-admin group' })
   async find(@CurrentUser() user: AuthenticatedUser, @Query() dto: PagedQueryDto): Promise<ActivationCodePageDto> {
     const userId = user.id;
@@ -57,8 +72,13 @@ export class ActivationCodeController {
   }
 
   @Get(':id')
-  @ApiOperation({ operationId: 'getActivationCode', summary: 'Get activation code by id' })
-  @ApiOkResponse({ type: ActivationCodeDto, description: 'Success' })
+  @ApiOperation({
+    operationId: 'getActivationCode',
+    summary: 'Get an activation code',
+    description: 'Returns one activation code, with who redeemed it and when. Only for administrators.',
+  })
+  @ApiParam({ name: 'id', description: 'Identifier of the activation code' })
+  @ApiOkResponse({ type: ActivationCodeDto, description: 'The activation code' })
   @ApiErrors({ 403: 'Caller is not in the rmu-admin group', 404: 'Activation code not found' })
   async findById(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<ActivationCodeDto> {
     const query = new GetActivationCodeQuery(id, user.id, user.roles);
@@ -68,8 +88,13 @@ export class ActivationCodeController {
 
   @Post('check')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ operationId: 'checkActivationCode', summary: 'Check that an activation code can be redeemed' })
-  @ApiOkResponse({ type: ActivationCodeDto, description: 'Success' })
+  @ApiOperation({
+    operationId: 'checkActivationCode',
+    summary: 'Check an activation code',
+    description:
+      'Tells whether a code can be redeemed, without redeeming it: it exists, nobody has used it and it has not expired. Any signed-in user may ask.',
+  })
+  @ApiOkResponse({ type: ActivationCodeDto, description: 'The code, which can be redeemed' })
   @ApiErrors({ 400: 'Unknown or expired activation code', 409: 'Activation code already used' })
   async check(@Body() body: ActivateActivationCodeDto): Promise<ActivationCodeDto> {
     const activationCode = await this.queryBus.execute<CheckActivationCodeQuery, ActivationCode>(new CheckActivationCodeQuery(body.code));
@@ -77,8 +102,14 @@ export class ActivationCodeController {
   }
 
   @Patch(':id')
-  @ApiOperation({ operationId: 'updateActivationCode', summary: 'Update activation code' })
-  @ApiOkResponse({ type: ActivationCodeDto, description: 'Success' })
+  @ApiOperation({
+    operationId: 'updateActivationCode',
+    summary: 'Update an activation code',
+    description:
+      'Changes the value, the features, the expiry date, the note or the activation date of a code. Sending a null activation date makes a used code free again. Only for administrators.',
+  })
+  @ApiParam({ name: 'id', description: 'Identifier of the activation code' })
+  @ApiOkResponse({ type: ActivationCodeDto, description: 'The activation code after the change' })
   @ApiErrors({
     403: 'Caller is not in the rmu-admin group',
     404: 'Activation code not found',
@@ -106,8 +137,13 @@ export class ActivationCodeController {
 
   @Post('activate')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ operationId: 'activateActivationCode', summary: 'Redeem a single-use activation code' })
-  @ApiOkResponse({ type: ActivationCodeDto, description: 'Success' })
+  @ApiOperation({
+    operationId: 'activateActivationCode',
+    summary: 'Redeem an activation code',
+    description:
+      'Redeems a code for the caller, once: the code records who used it and the caller joins the Keycloak groups of its features. The new groups reach the caller in their next access token. When Keycloak fails the code stays free and the answer is 502 or 504.',
+  })
+  @ApiOkResponse({ type: ActivationCodeDto, description: 'The code, redeemed by the caller' })
   @ApiErrors({ 404: 'Activation code not found', 409: 'Activation code already used' })
   async activate(@CurrentUser() user: AuthenticatedUser, @Body() body: ActivateActivationCodeDto): Promise<ActivationCodeDto> {
     const userId = user.id;
@@ -119,8 +155,14 @@ export class ActivationCodeController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ operationId: 'deleteActivationCode', summary: 'Delete activation code' })
-  @ApiNoContentResponse({ description: 'Deleted' })
+  @ApiOperation({
+    operationId: 'deleteActivationCode',
+    summary: 'Delete an activation code',
+    description:
+      'Deletes a code nobody has redeemed, which revokes it. A redeemed code stays as the record of who used it. Only for administrators.',
+  })
+  @ApiParam({ name: 'id', description: 'Identifier of the activation code' })
+  @ApiNoContentResponse({ description: 'The activation code was deleted' })
   @ApiErrors({
     403: 'Caller is not in the rmu-admin group',
     404: 'Activation code not found',

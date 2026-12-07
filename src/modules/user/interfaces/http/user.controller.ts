@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Put, Query, UseGuards } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { ApiErrors } from '../../../shared/interfaces/http/api-errors.decorator.js';
 import type { AuthenticatedUser } from '../../../shared/interfaces/http/authenticated-request.js';
 import { CurrentUser } from '../../../shared/interfaces/http/current-user.decorator.js';
@@ -37,7 +37,7 @@ function toClaims(user: AuthenticatedUser): UserClaims {
 
 @UseGuards(JwtAuthGuard)
 @Controller('v1/users')
-@ApiTags('User')
+@ApiTags('Users')
 export class UserController {
   constructor(
     private readonly queryBus: QueryBus,
@@ -46,11 +46,12 @@ export class UserController {
 
   @Get('me')
   @ApiOperation({
-    operationId: 'getUser',
-    summary: 'Get current user',
-    description: 'Creates the profile from the token claims on first access and refreshes it when the claims change.',
+    operationId: 'getCurrentUser',
+    summary: 'Get the profile of the caller',
+    description:
+      'Returns the profile of the caller. The first call creates it from the claims of the access token, and later calls update it when those claims change.',
   })
-  @ApiOkResponse({ type: UserDto, description: 'Success' })
+  @ApiOkResponse({ type: UserDto, description: 'The profile of the caller' })
   @ApiErrors()
   async getUser(@CurrentUser() user: AuthenticatedUser): Promise<UserDto> {
     const profile = await this.queryBus.execute<GetUserQuery, User>(new GetUserQuery(toClaims(user)));
@@ -58,8 +59,13 @@ export class UserController {
   }
 
   @Patch('me')
-  @ApiOperation({ operationId: 'updateCurrentUser', summary: 'Update current user profile (display name, settings, image)' })
-  @ApiOkResponse({ type: UserDto, description: 'Success' })
+  @ApiOperation({
+    operationId: 'updateCurrentUser',
+    summary: 'Update the profile of the caller',
+    description:
+      'Changes the display name, the settings or the image of the profile. At least one of them is needed. The Keycloak account is not changed.',
+  })
+  @ApiOkResponse({ type: UserDto, description: 'The profile after the change' })
   @ApiErrors({
     404: 'Profile not found (call GET /v1/users/me first)',
     409: 'Display name already in use, or stale version (version-conflict)',
@@ -72,8 +78,13 @@ export class UserController {
   }
 
   @Get('')
-  @ApiOperation({ operationId: 'searchUsers', summary: 'List users with RSQL (rmu-admin only)' })
-  @ApiOkResponse({ type: UserPageDto, description: 'Success' })
+  @ApiOperation({
+    operationId: 'listUsers',
+    summary: 'List users',
+    description:
+      'Returns a page of the profiles that match the search, with their email addresses. `q` filters them: `name=re=ali` gives the display names that contain ali. Only for administrators.',
+  })
+  @ApiOkResponse({ type: UserPageDto, description: 'A page of user profiles' })
   @ApiErrors({ 403: 'Caller is not in the rmu-admin group' })
   async searchUsers(@CurrentUser() user: AuthenticatedUser, @Query() dto: PagedQueryDto): Promise<UserPageDto> {
     const query = new GetUsersQuery(dto.q, dto.page, dto.size, user.id, user.roles);
@@ -83,8 +94,13 @@ export class UserController {
 
   // The routes with an id go last, so `me` and `search` are not taken as ids.
   @Get(':id')
-  @ApiOperation({ operationId: 'getUserById', summary: 'Get a user by id (rmu-admin only)' })
-  @ApiOkResponse({ type: UserDto, description: 'Success' })
+  @ApiOperation({
+    operationId: 'getUserById',
+    summary: 'Get a user',
+    description: 'Returns the profile of a user. Only for administrators, the service accounts of the other RMU APIs among them.',
+  })
+  @ApiParam({ name: 'id', description: 'Identifier of the user, the subject of their access token' })
+  @ApiOkResponse({ type: UserDto, description: 'The profile of the user' })
   @ApiErrors({ 403: 'Caller is not in the rmu-admin group', 404: 'User not found' })
   async getById(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<UserDto> {
     const profile = await this.queryBus.execute<GetUserByIdQuery, User>(new GetUserByIdQuery(id, user.id, user.roles));
@@ -92,8 +108,14 @@ export class UserController {
   }
 
   @Put(':id/groups')
-  @ApiOperation({ operationId: 'updateUserGroups', summary: 'Set the managed realm groups of a user (rmu-admin only)' })
-  @ApiOkResponse({ type: UserDto, description: 'Success' })
+  @ApiOperation({
+    operationId: 'updateUserGroups',
+    summary: 'Set the groups of a user',
+    description:
+      'Makes the user a member of exactly the listed managed groups in Keycloak, and copies the result to the profile. Groups outside the managed list are left alone. Only for administrators, who cannot remove their own `rmu-admin` group.',
+  })
+  @ApiParam({ name: 'id', description: 'Identifier of the user, the subject of their access token' })
+  @ApiOkResponse({ type: UserDto, description: 'The profile with the groups of the user' })
   @ApiErrors({
     403: 'Caller is not in the rmu-admin group',
     404: 'User not found',
@@ -105,8 +127,14 @@ export class UserController {
   }
 
   @Patch(':id')
-  @ApiOperation({ operationId: 'updateUser', summary: 'Enable or disable an account (rmu-admin only)' })
-  @ApiOkResponse({ type: UserDto, description: 'Success' })
+  @ApiOperation({
+    operationId: 'updateUser',
+    summary: 'Enable or disable a user',
+    description:
+      'Enables or disables the Keycloak account of a user and their profile. A disabled account cannot sign in. Only for administrators, who cannot disable their own account.',
+  })
+  @ApiParam({ name: 'id', description: 'Identifier of the user, the subject of their access token' })
+  @ApiOkResponse({ type: UserDto, description: 'The profile after the change' })
   @ApiErrors({
     403: 'Caller is not in the rmu-admin group',
     404: 'User not found',

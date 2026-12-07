@@ -16,8 +16,13 @@ export class StatsController {
   constructor(private readonly queryBus: QueryBus) {}
 
   @Get()
-  @ApiOperation({ operationId: 'getStats', summary: 'Counts for the administration dashboard (administrators only)' })
-  @ApiOkResponse({ type: UsersApiStatsDto })
+  @ApiOperation({
+    operationId: 'getStats',
+    summary: 'Get the counts of the API',
+    description:
+      'Returns how many users and activation codes there are, with the users created in each of the last twelve months. Only for administrators.',
+  })
+  @ApiOkResponse({ type: UsersApiStatsDto, description: 'The counts of users and activation codes' })
   @ApiErrors({ 403: 'Not an administrator' })
   get(@CurrentUser() user: AuthenticatedUser): Promise<UsersApiStats> {
     return this.queryBus.execute<GetStatsQuery, UsersApiStats>(new GetStatsQuery(user.roles));

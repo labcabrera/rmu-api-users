@@ -17,12 +17,12 @@ const toInt =
 
 /** The search and page fields; each listing adds its size and maximum. */
 abstract class SearchPageDto {
-  @ApiPropertyOptional({ description: 'RSQL search expression', example: 'name=re=lord', type: String, required: false })
+  @ApiPropertyOptional({ description: 'RSQL expression that filters the collection by the fields of its items', type: String })
   @IsString()
   @IsOptional()
   q: string | undefined;
 
-  @ApiProperty({ description: 'Page', minimum: 0, example: 0, default: 0 })
+  @ApiProperty({ description: 'Number of the page to return, from 0', minimum: 0, example: 0, default: 0, required: false })
   @IsInt()
   @IsOptional()
   @Min(0)
@@ -31,7 +31,7 @@ abstract class SearchPageDto {
 }
 
 export class PagedQueryDto extends SearchPageDto {
-  @ApiProperty({ description: 'Size', minimum: 1, maximum: MAX_PAGE_SIZE, example: 10, default: 10 })
+  @ApiProperty({ description: 'Items in a page', minimum: 1, maximum: MAX_PAGE_SIZE, example: 10, default: 10, required: false })
   @IsInt()
   @IsOptional()
   @Min(1)
